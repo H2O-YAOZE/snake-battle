@@ -1,0 +1,11 @@
+{
+  "name": "snake-battle",
+  "version": "1.0.0",
+  "description": "50-Player Snake Battle Arena — 超聚变主题多人贪吃蛇",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

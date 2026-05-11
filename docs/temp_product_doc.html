@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4; margin: 2cm; }
+  body { font-family: "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.9; color: #222; max-width: 800px; margin: 0 auto; padding: 40px; }
+  h1 { font-size: 24px; border-bottom: 3px solid #F71714; padding-bottom: 10px; color: #111; }
+  h2 { font-size: 18px; color: #F71714; margin-top: 32px; }
+  h3 { font-size: 15px; color: #333; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13px; }
+  th { background: #F71714; color: #fff; padding: 10px 14px; text-align: left; }
+  td { padding: 10px 14px; border-bottom: 1px solid #e0e0e0; }
+  tr:nth-child(even) td { background: #fafafa; }
+  code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  pre { background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+  ul, ol { padding-left: 24px; }
+  li { margin: 6px 0; }
+  strong { color: #F71714; }
+  blockquote { border-left: 4px solid #F71714; padding-left: 16px; color: #666; margin: 16px 0; }
+</style>
+</head>
+<body>
+<h1>贪吃蛇大作战 · 产品文档</h1>
+<h2>一句话定位</h2>
+<p>一个由<strong>文科生 + AI</strong> 在 5 分钟内打造、支持 50 人同时在线对战的贪吃蛇游戏——用于向合作伙伴展示「AI 让所有人成为创造者，而创造者需要算力」。</p>
+<h2>产品背景</h2>
+<p>超聚变是 AI 服务器领域的头部厂商。客户经常问：<strong>AI 到底能做什么？我需要多强的算力？</strong></p>
+<p>与其用 PPT 回答，不如让他们<strong>亲手体验</strong>。这个贪吃蛇游戏就是答案的载体——现场 5 分钟，让客户看到一个非技术背景的人，靠 AI 就能写出支持 50 人实时对战的游戏。冲击力远远超过任何白皮书。</p>
+<h2>目标用户</h2>
+<table>
+<thead>
+<tr>
+<th>用户</th>
+<th>场景</th>
+<th>诉求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>合作伙伴/客户</td>
+<td>展示会现场扫码加入</td>
+<td>感受 AI 的能力边界</td>
+</tr>
+<tr>
+<td>超聚变销售/售前</td>
+<td>客户拜访、展会破冰</td>
+<td>破冰话题 + 引出算力需求</td>
+</tr>
+<tr>
+<td>公司内部</td>
+<td>向领导汇报 AI 工具效能</td>
+<td>证明「人人皆可创造」</td>
+</tr>
+</tbody>
+</table>
+<h2>核心功能</h2>
+<ul>
+<li><strong>多人实时对战</strong>：50 人同场竞技，WebSocket 实时同步，手机/电脑均可</li>
+<li><strong>完整游戏机制</strong>：道具系统（加速、护盾、幽灵等 6 种）、缩圈机制、排行榜、击杀播报</li>
+<li><strong>零安装即玩</strong>：浏览器打开链接即可，无需下载 App</li>
+<li><strong>xFusion 品牌</strong>：游戏内品牌露出，每次游戏都是一次品牌触达</li>
+</ul>
+<h2>产品价值：为什么是贪吃蛇？</h2>
+<ol>
+<li><strong>低解释成本</strong>：所有人都玩过贪吃蛇，不需要教</li>
+<li><strong>强视觉冲击</strong>：50 条蛇同时在场，配合缩圈和击杀特效，画面说服力强</li>
+<li><strong>实时互动 = 算力感知</strong>：50 人实时流畅对战，本身就是「算力支撑体验」的隐喻</li>
+<li><strong>社交媒体传播</strong>：扫码即玩、排行榜竞争，自然驱动分享</li>
+</ol>
+<h2>产品架构（非技术视角）</h2>
+<pre><code>参与者扫码 → 输入昵称 → 2 分钟一局 → 排行榜 → 下一局
+                ↑
+         房主（你）控制开局时机
+</code></pre>
+<p>每局 2 分钟，自动循环，无需人工干预。一台云服务器即可支撑全部并发。</p>
+<h2>5.20 展示节奏（5 分钟）</h2>
+<table>
+<thead>
+<tr>
+<th>时间</th>
+<th>环节</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0:00-0:30</td>
+<td>人物引入</td>
+<td>「我是法学硕士，不会写代码。今天我要现场做一个游戏。」</td>
+</tr>
+<tr>
+<td>0:30-2:00</td>
+<td>Vibe Coding</td>
+<td>屏幕投 IDE + AI 对话，现场写出贪吃蛇核心逻辑（3-4 个 prompt）</td>
+</tr>
+<tr>
+<td>2:00-3:00</td>
+<td>揭晓</td>
+<td>「现在请大家打开手机，扫码加入游戏」→ 现场 50 人涌入</td>
+</tr>
+<tr>
+<td>3:00-4:30</td>
+<td>体验</td>
+<td>一局完整游戏，大屏幕实时展示战场</td>
+</tr>
+<tr>
+<td>4:30-5:00</td>
+<td>落点</td>
+<td>「一个文科生用 AI 5 分钟做到的事，背后就是算力。算力在哪买？找超聚变。」</td>
+</tr>
+</tbody>
+</table>
+<h2>后续迭代方向</h2>
+<ul>
+<li>生成分享海报（得分 + xFusion 品牌 + 二维码）促进二次传播</li>
+<li>定制皮肤/主题（客户品牌联名）</li>
+<li>展会大屏模式（排行榜 + 击杀画面投屏优化）</li>
+<li>展会数据看板（参与人数、互动时长、客户留资）</li>
+</ul>
+<h2>当前状态</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>游戏开发</td>
+<td>✅ 已完成</td>
+</tr>
+<tr>
+<td>服务器部署</td>
+<td>✅ 8.130.149.236:3456</td>
+</tr>
+<tr>
+<td>产品文档</td>
+<td>✅ 本文档</td>
+</tr>
+<tr>
+<td>5.20 上台脚本</td>
+<td>待排练</td>
+</tr>
+<tr>
+<td>游戏压测</td>
+<td>建议 50 人模拟测试</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

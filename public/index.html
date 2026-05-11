@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Snake Battle Arena</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: #0d1326;
+    --border: #1a2650;
+    --cyan: #00d4ff;
+    --cyan-dim: #006680;
+    --text: #e8ecf4;
+    --text-dim: #7b8caa;
+    --danger: #ff4757;
+    --gold: #ffb800;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background:var(--bg); color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  canvas { display:block; position:absolute; top:0; left:0; width:100%; height:100%; }
+
+  /* ── 加入界面 ── */
+  #joinScreen {
+    position:fixed; inset:0; z-index:100;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at center, #0d1a3a 0%, #070b14 70%);
+  }
+  #joinScreen .logo {
+    font-size:clamp(28px,5vw,48px); font-weight:800; letter-spacing:4px;
+    background: linear-gradient(135deg, var(--cyan), #5c9eff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom:6px;
+  }
+  #joinScreen .subtitle {
+    font-size:clamp(12px,2vw,16px); color:var(--text-dim); letter-spacing:6px; margin-bottom:40px;
+  }
+  #joinScreen .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:16px;
+    padding:clamp(20px,4vw,36px); width:min(360px, 90vw); text-align:center;
+  }
+  #joinScreen input {
+    width:100%; padding:14px 18px; border-radius:10px; border:1px solid var(--border);
+    background:#0a0f1e; color:var(--text); font-size:16px; text-align:center; outline:none;
+    transition: border-color .2s;
+  }
+  #joinScreen input:focus { border-color:var(--cyan); }
+  #joinScreen input::placeholder { color:var(--text-dim); }
+  #joinScreen button {
+    width:100%; margin-top:14px; padding:14px; border-radius:10px; border:none;
+    background: linear-gradient(135deg, var(--cyan), #0078d4);
+    color:#fff; font-size:17px; font-weight:600; cursor:pointer; letter-spacing:2px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  #joinScreen button:active { transform:scale(0.97); }
+  #joinScreen button:hover { box-shadow:0 0 30px rgba(0,212,255,0.3); }
+  #joinScreen .online {
+    margin-top:16px; font-size:13px; color:var(--text-dim);
+  }
+  #joinScreen .online span { color:var(--cyan); font-weight:700; }
+
+  /* ── HUD ── */
+  #hud {
+    position:fixed; inset:0; z-index:50; pointer-events:none;
+    display:none;
+  }
+  #hud > * { pointer-events:auto; }
+  .hud-top {
+    position:absolute; top:max(12px, env(safe-area-inset-top)); left:16px; right:16px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .hud-panel {
+    background:rgba(13,19,38,0.85); backdrop-filter:blur(12px);
+    border:1px solid var(--border); border-radius:10px; padding:8px 14px;
+    font-size:13px;
+  }
+  .hud-panel .val { color:var(--cyan); font-weight:700; font-size:18px; }
+  .hud-panel .lbl { color:var(--text-dim); font-size:10px; text-transform:uppercase; letter-spacing:1px; }
+  .hud-score { text-align:center; }
+  .hud-rank { text-align:center; }
+  .hud-timer { text-align:center; min-width:70px; }
+  .hud-timer.warn .val { color:var(--danger); animation: blink 0.6s infinite; }
+  @keyframes blink { 50% { opacity:0.4; } }
+
+  /* 排行榜 */
+  #leaderboard {
+    position:absolute; right:12px; top:120px;
+    background:rgba(13,19,38,0.85); backdrop-filter:blur(12px);
+    border:1px solid var(--border); border-radius:10px;
+    padding:10px 0; width:160px; font-size:12px; max-height:280px; overflow:hidden;
+  }
+  #leaderboard .title { text-align:center; color:var(--text-dim); font-size:10px; letter-spacing:2px; padding-bottom:8px; border-bottom:1px solid var(--border); margin-bottom:4px; }
+  #leaderboard .row { display:flex; align-items:center; padding:4px 12px; gap:6px; }
+  #leaderboard .row.me { background:rgba(0,212,255,0.08); }
+  #leaderboard .rank { width:18px; text-align:center; font-weight:700; color:var(--text-dim); }
+  #leaderboard .rank.r1 { color:#ffd700; } #leaderboard .rank.r2 { color:#c0c0c0; } #leaderboard .rank.r3 { color:#cd7f32; }
+  #leaderboard .name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #leaderboard .pts { color:var(--cyan); font-weight:600; }
+
+  /* 小地图 */
+  #minimap {
+    position:absolute; left:12px; bottom:max(12px, env(safe-area-inset-bottom));
+    width:130px; height:130px; border-radius:8px; border:1px solid var(--border);
+    background:rgba(13,19,38,0.7);
+  }
+  #minimap canvas { width:100%; height:100%; border-radius:7px; }
+
+  /* 消息提示 */
+  #toast {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:18px; font-weight:700; color:var(--gold); pointer-events:none;
+    opacity:0; transition:opacity .3s;
+  }
+  #toast.show { opacity:1; }
+  #toast.kill { color:var(--danger); }
+
+  /* 死亡提示 */
+  #deathOverlay {
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(7,11,20,0.7); z-index:60; flex-direction:column;
+  }
+  #deathOverlay .msg { font-size:28px; font-weight:800; color:var(--danger); margin-bottom:8px; }
+  #deathOverlay .sub { font-size:14px; color:var(--text-dim); margin-bottom:4px; }
+
+  /* 虚拟摇杆 */
+  #dpad {
+    position:absolute; bottom:max(50px, env(safe-area-inset-bottom, 50px));
+    left:50%; transform:translateX(-50%);
+    display:none; z-index:55;
+    width:180px; height:180px;
+  }
+  #dpad .btn {
+    position:absolute; width:54px; height:54px; border-radius:14px;
+    background:rgba(13,19,38,0.8); border:1px solid rgba(255,255,255,0.15);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; color:rgba(255,255,255,0.5);
+  }
+  #dpad .btn:active { background:rgba(0,212,255,0.25); color:var(--cyan); }
+  #dpad .up    { top:0; left:63px; }
+  #dpad .down  { bottom:0; left:63px; }
+  #dpad .left  { top:63px; left:0; }
+  #dpad .right { top:63px; right:0; }
+  #dpad .boost {
+    top:63px; left:63px; width:48px; height:48px; border-radius:50%;
+    background:rgba(255,71,87,0.25); border:2px solid rgba(255,71,87,0.6);
+    font-size:13px; font-weight:800; color:rgba(255,71,87,0.8);
+    letter-spacing:1px;
+  }
+  #dpad .boost:active { background:rgba(255,71,87,0.5); color:#fff; }
+  /* 桌面端加速提示 */
+  #boostHint {
+    display:none; position:absolute; bottom:160px; left:50%;
+    transform:translateX(-50%); z-index:55; font-size:12px;
+    color:rgba(255,255,255,0.4); pointer-events:none; letter-spacing:1px;
+  }
+  @media (min-width: 769px) {
+    #boostHint { display:block; }
+  }
+
+  /* 结束界面 */
+  #endScreen {
+    position:fixed; inset:0; z-index:200; display:none;
+    flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(7,11,20,0.92); backdrop-filter:blur(20px);
+  }
+  #endScreen .winner { font-size:clamp(20px,4vw,32px); font-weight:800; color:var(--gold); margin-bottom:4px; }
+  #endScreen .winner-name { font-size:clamp(14px,3vw,20px); color:var(--cyan); margin-bottom:24px; }
+  #endScreen .lb { width:min(320px, 85vw); }
+  #endScreen .lb-row { display:flex; padding:8px 16px; border-bottom:1px solid rgba(255,255,255,0.05); font-size:14px; }
+  #endScreen .lb-row .r { width:28px; font-weight:700; }
+  #endScreen .lb-row .n { flex:1; }
+  #endScreen .lb-row .s { color:var(--cyan); font-weight:600; }
+  #endScreen .next { margin-top:20px; color:var(--text-dim); font-size:14px; }
+
+  @media (max-width: 768px) {
+    #leaderboard { width:130px; font-size:11px; right:4px; top:90px; }
+    #minimap { width:90px; height:90px; left:4px; }
+    .hud-panel { padding:6px 10px; font-size:11px; }
+    .hud-panel .val { font-size:15px; }
+    #dpad { display:block; }
+  }
+  @media (min-width: 769px) {
+    #dpad { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 加入界面 -->
+<div id="joinScreen">
+  <div class="xfusion-mark">
+    <svg width="32" height="32" viewBox="0 0 48 48" style="vertical-align:middle;margin-right:8px;">
+      <path d="M8 24c0 0 8-10 16-10s16 10 16 10-8 10-16 10-16-10-16-10z" fill="none" stroke="#F71714" stroke-width="3.5"/>
+      <path d="M24 14c-4 0-8 3-10 6l8 8 8-8 8 8c-2-3-6-6-10-6" fill="#F71714" opacity="0.9"/>
+      <circle cx="24" cy="24" r="3" fill="#F71714"/>
+    </svg>
+  </div>
+  <div class="logo">xFUSION<span style="color:#F71714;font-weight:300;"> SNAKE</span></div>
+  <div class="subtitle">让算力更好地服务您 · 多人竞技贪吃蛇</div>
+  <div class="card">
+    <input id="nameInput" type="text" placeholder="输入昵称" maxlength="12" autocomplete="off">
+    <input id="passInput" type="password" placeholder="房主密码（可选）" maxlength="20" autocomplete="off" style="margin-top:10px;">
+    <button id="joinBtn">加 入 战 场</button>
+    <button id="skipBtn" style="margin-top:8px; background:transparent; border:1px solid var(--border); color:var(--text-dim);">跳过密码，以玩家身份加入</button>
+    <div id="avatarStep" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+      <div style="font-size:13px;color:var(--text-dim);margin-bottom:10px;">上传头像（可选，≤3MB）</div>
+      <div style="display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:10px;">
+        <div id="avatarPreview" style="width:56px;height:56px;border-radius:50%;border:2px dashed var(--border);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:11px;">预览</div>
+        <label id="avatarLabel" style="flex:1;padding:10px 0;border-radius:8px;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.3);color:var(--cyan);font-size:13px;cursor:pointer;text-align:center;">选择图片</label>
+        <input id="avatarInput" type="file" accept="image/*" style="display:none;">
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="avatarConfirm" style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--cyan);color:#000;font-size:14px;font-weight:600;cursor:pointer;display:none;">确 认</button>
+        <button id="avatarSkip" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:13px;cursor:pointer;">跳 过</button>
+      </div>
+      <div id="avatarError" style="color:var(--danger);font-size:11px;margin-top:6px;display:none;"></div>
+    </div>
+    <div class="online">在线玩家 <span id="onlineCount">0</span> <span id="hostLabel"></span></div>
+  </div>
+</div>
+
+<!-- 游戏画布 -->
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-panel hud-score"><div class="val" id="hudScore">0</div><div class="lbl">积分</div></div>
+    <div class="hud-panel hud-rank"><div class="val" id="hudRank">-</div><div class="lbl">排名</div></div>
+    <div class="hud-panel hud-timer" id="hudTimer"><div class="val" id="hudTime">6:00</div><div class="lbl">剩余时间</div></div>
+    <div class="hud-panel" style="text-align:center"><div class="val" id="hudKills">0</div><div class="lbl">击杀</div></div>
+    <div class="hud-panel" style="text-align:center;min-width:64px;"><div class="val" id="hudBoost" style="font-size:14px;">⚡</div><div class="lbl">加速</div></div>
+    <button id="endGameBtn" style="display:none; padding:8px 16px; border-radius:8px; border:1px solid #F71714; background:rgba(247,23,20,0.15); color:#F71714; font-size:12px; font-weight:600; cursor:pointer; letter-spacing:1px; white-space:nowrap;">结束游戏</button>
+  </div>
+
+  <div id="leaderboard"><div class="title">🏆 排行榜</div></div>
+
+  <div id="killFeed" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:12px; pointer-events:none; display:flex; flex-direction:column; gap:3px; opacity:0.8;"></div>
+
+  <div id="minimap"><canvas id="mmCanvas" width="130" height="130"></canvas></div>
+
+  <div id="toast"></div>
+
+  <div id="lobbyOverlay" style="position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:65; flex-direction:column; background:rgba(7,11,20,0.85);">
+    <div style="font-size:22px; font-weight:700; color:#fff; margin-bottom:6px;" id="lobbyMsg">等待玩家加入...</div>
+    <div style="font-size:14px; color:var(--text-dim); margin-bottom:4px;" id="lobbySub"></div>
+    <div id="lobbyPlayers" style="font-size:12px; color:var(--text-dim); margin-bottom:16px; max-height:120px; overflow-y:auto; text-align:center;"></div>
+    <button id="lobbyStartBtn" style="display:none; padding:14px 40px; border-radius:10px; border:none;
+      background:linear-gradient(135deg, #ffb800, #ff6b6b); color:#fff; font-size:17px; font-weight:700;
+      cursor:pointer; letter-spacing:2px;">开始游戏（房主）</button>
+    <div id="connStatus" style="position:absolute; bottom:20px; font-size:11px; color:#51cf66;">● 已连接</div>
+  </div>
+
+  <div id="deathOverlay">
+    <div class="msg">💀 你被淘汰了</div>
+    <div class="sub" id="deathInfo"></div>
+    <div class="sub" id="specName" style="color:var(--cyan);margin-top:4px;"></div>
+    <button id="rejoinBtn" style="margin-top:16px;padding:12px 32px;border-radius:10px;border:none;
+      background:linear-gradient(135deg, var(--cyan), #0078d4);color:#fff;font-size:15px;font-weight:600;
+      cursor:pointer;letter-spacing:1px;">再来一局</button>
+  </div>
+
+  <div id="dpad">
+    <div class="btn up" data-dir="up">▲</div>
+    <div class="btn down" data-dir="down">▼</div>
+    <div class="btn left" data-dir="left">◄</div>
+    <div class="btn right" data-dir="right">►</div>
+    <div class="btn boost" id="boostBtn">⚡</div>
+  </div>
+  <div id="boostHint">␣ 空格加速</div>
+</div>
+
+<!-- 结束界面 -->
+<div id="endScreen">
+  <div class="winner">🏆 本轮冠军</div>
+  <div class="winner-name" id="winnerName"></div>
+  <div class="lb" id="finalLB"></div>
+  <div class="next" id="nextMsg"></div>
+</div>
+
+<script>
+// ── 连接 ──────────────────────────────────────────────
+const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+const ws = new WebSocket(`${proto}://${location.host}`);
+let myId = null;
+let mySnake = null;
+let myAlive = true;
+let myColor = '#00d4ff';
+let _isHost = false;
+let myAvatar = null;  // Image object
+const avatarCache = new Map();  // pid → Image
+
+// ── DOM ───────────────────────────────────────────────
+const $joinScreen = document.getElementById('joinScreen');
+const $hud = document.getElementById('hud');
+const $endScreen = document.getElementById('endScreen');
+const $deathOverlay = document.getElementById('deathOverlay');
+const $canvas = document.getElementById('game');
+const ctx = $canvas.getContext('2d');
+const $mm = document.getElementById('mmCanvas');
+const mmCtx = $mm.getContext('2d');
+
+// ── 游戏状态 (客户端缓存 + 插值) ─────────────────────
+let gs = { snakes:[], foods:[], powerups:[], timeLeft:300, leaderboard:[], zone:null };
+let prevGs = null;
+let gsTime = 0;
+
+// ── 视口 ──────────────────────────────────────────────
+let camera = { x:1800, y:1800, zoom:0.45 };
+const WORLD = { w:3600, h:3600 };
+
+// ── 特效粒子 ──────────────────────────────────────────
+let particles = [];
+
+function showToast(text, color) {
+  const $t = document.getElementById('toast');
+  $t.textContent = text;
+  $t.style.color = color || '#ffd700';
+  $t.classList.add('show');
+  clearTimeout($t._timeout);
+  $t._timeout = setTimeout(() => $t.classList.remove('show'), 2500);
+}
+
+let _killFeedMsgs = [];
+function updateKillFeed(feed) {
+  const $kf = document.getElementById('killFeed');
+  if (!$kf) return;
+  // 只添加新增的
+  for (const f of feed) {
+    const key = f.killer + '→' + f.victim + f.time;
+    if (!_killFeedMsgs.includes(key)) {
+      _killFeedMsgs.push(key);
+      if (_killFeedMsgs.length > 10) _killFeedMsgs.shift();
+    }
+  }
+  $kf.innerHTML = _killFeedMsgs.slice(-5).map(k => {
+    const [killer, rest] = k.split('→');
+    return `<div style="color:#ff6b6b">${esc(killer)} ⚔ ${esc(rest)}</div>`;
+  }).join('');
+  // 8 秒后清除
+  clearTimeout($kf._clear);
+  $kf._clear = setTimeout(() => { _killFeedMsgs = []; $kf.innerHTML = ''; }, 8000);
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i=0; i<count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random()-0.5)*6,
+      vy: (Math.random()-0.5)*6,
+      life:1, decay:0.02+Math.random()*0.04,
+      color,
+    });
+  }
+  if (particles.length > 500) particles.splice(0, particles.length-500);
+}
+
+// ── WebSocket 消息 ────────────────────────────────────
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  switch (msg.type) {
+    case 'welcome':
+      myId = msg.id;
+      break;
+    case 'joined':
+      myColor = msg.color;
+      // 加载已有头像
+      if (msg.avatars) {
+        for (const [pid, data] of Object.entries(msg.avatars)) {
+          if (data) { const img = new Image(); img.src = data; avatarCache.set(pid, img); }
+        }
+      }
+      // 显示头像上传步骤
+      document.getElementById('avatarStep').style.display = 'block';
+      document.getElementById('avatarPreview').innerHTML = '预览';
+      document.getElementById('avatarPreview').style.border = '2px dashed var(--border)';
+      document.getElementById('avatarConfirm').style.display = 'none';
+      document.getElementById('avatarError').style.display = 'none';
+      _avatarDataUrl = null;
+      document.getElementById('avatarInput').value = '';
+      $hud.style.display = 'block';
+      document.getElementById('hudScore').textContent = '0';
+      document.getElementById('hudRank').textContent = '-';
+      document.getElementById('hudKills').textContent = '0';
+      myAlive = true;
+      _camInit = false;
+      $deathOverlay.style.display = 'none';
+      $endScreen.style.display = 'none';
+      _isHost = !!msg.isHost;
+      // 如果游戏已经开始 → 直接进入
+      if (msg.phase === 'playing') {
+        document.getElementById('lobbyOverlay').style.display = 'none';
+        document.getElementById('endGameBtn').style.display = _isHost ? 'block' : 'none';
+        showToast('已加入战斗！', '#00d4ff');
+      } else {
+        document.getElementById('lobbyOverlay').style.display = 'flex';
+        const cd = msg.countdown ? `（${msg.countdown}s 后自动开始）` : '';
+        if (msg.isHost) {
+          document.getElementById('lobbyStartBtn').style.display = 'block';
+          document.getElementById('lobbyMsg').textContent = '你是房主';
+          document.getElementById('lobbySub').textContent = '点击下方按钮开局 ' + cd;
+        } else {
+          document.getElementById('lobbyStartBtn').style.display = 'none';
+          document.getElementById('lobbyMsg').textContent = '已加入，等待房主开局';
+          document.getElementById('lobbySub').textContent = cd;
+        }
+      }
+      break;
+    case 'nameTaken':
+      alert('昵称 "' + msg.name + '" 已被使用，请换一个');
+      document.getElementById('nameInput').value = '';
+      document.getElementById('nameInput').focus();
+      break;
+    case 'nameRejected':
+      alert(msg.reason || '昵称不可用，请换一个');
+      document.getElementById('nameInput').value = '';
+      document.getElementById('nameInput').focus();
+      break;
+    case 'hostAssigned':
+      _isHost = true;
+      document.getElementById('lobbyStartBtn').style.display = 'block';
+      document.getElementById('lobbyMsg').textContent = '你是房主';
+      document.getElementById('lobbySub').textContent = '点击下方按钮开局';
+      break;
+    case 'hostChanged':
+      _isHost = (msg.hostPid === myId);
+      if (_isHost) {
+        document.getElementById('lobbyStartBtn').style.display = 'block';
+        document.getElementById('lobbyMsg').textContent = '你是房主（新）';
+      } else {
+        document.getElementById('lobbyStartBtn').style.display = 'none';
+        document.getElementById('lobbyMsg').textContent = '已加入，等待房主开局';
+      }
+      document.getElementById('lobbySub').textContent = '房主：' + (msg.hostName || '?');
+      break;
+    case 'playerCount':
+      document.getElementById('onlineCount').textContent = msg.count;
+      break;
+    case 'playerList':
+      // 更新大厅玩家列表
+      const $pl = document.getElementById('lobbyPlayers');
+      if ($pl) {
+        $pl.innerHTML = msg.players.map(p =>
+          `<span style="color:${p.isHost?'#ffb800':'var(--text-dim)'}">${esc(p.name)}${p.isHost?' 👑':''}</span>`
+        ).join(' · ');
+      }
+      break;
+    case 'lobby':
+      document.getElementById('lobbyOverlay').style.display = 'flex';
+      document.getElementById('lobbySub').textContent = msg.countdown + 's 后自动开始';
+      $deathOverlay.style.display = 'none';
+      myAlive = true;
+      break;
+    case 'lobbyTick':
+      if (document.getElementById('lobbyOverlay').style.display === 'flex') {
+        document.getElementById('lobbySub').textContent = msg.countdown + 's 后自动开始';
+      }
+      break;
+    case 'countdown':
+      document.getElementById('lobbyOverlay').style.display = 'none';
+      showToast('即将开始 ' + msg.seconds + '...', '#ffd700');
+      break;
+    case 'start':
+      myAlive = true;
+      _camInit = false;
+      document.getElementById('lobbyOverlay').style.display = 'none';
+      document.getElementById('endGameBtn').style.display = _isHost ? 'block' : 'none';
+      $deathOverlay.style.display = 'none';
+      $endScreen.style.display = 'none';
+      break;
+    case 'state':
+      prevGs = gsTime > 0 ? gs : null;
+      gs = msg;
+      gsTime = performance.now();
+      updateHUD();
+      break;
+    case 'roundEnd':
+      gs = msg;
+      document.getElementById('endGameBtn').style.display = 'none';
+      showEndScreen(msg);
+      break;
+    case 'killFeed':
+      updateKillFeed(msg.feed);
+      break;
+    case 'avatarUpdate': {
+      if (!msg.avatar) return;
+      const img = new Image(); img.src = msg.avatar; avatarCache.set(msg.pid, img);
+      break;
+    }
+    case 'avatarRejected': {
+      document.getElementById('avatarError').textContent = msg.reason === 'too large' ? '图片太大，请压缩后重试' : '上传失败';
+      document.getElementById('avatarError').style.display = 'block';
+      break;
+    }
+    case 'pong':
+      break;
+  }
+};
+
+ws.onclose = () => {
+  const $cs = document.getElementById('connStatus');
+  if ($cs) { $cs.textContent = '⚠ 连接断开，重连中...'; $cs.style.color = '#ff6b6b'; }
+  setTimeout(() => location.reload(), 3000);
+};
+ws.onopen = () => {
+  const $cs = document.getElementById('connStatus');
+  if ($cs) { $cs.textContent = '● 已连接'; $cs.style.color = '#51cf66'; }
+};
+
+// ── HUD 更新 ──────────────────────────────────────────
+let _lastLbHtml = '';
+function updateHUD() {
+  if (!myId) return;
+  const me = gs.snakes.find(s => s.id === myId);
+  if (me) {
+    mySnake = me;
+    document.getElementById('hudScore').textContent = me.score;
+    document.getElementById('hudKills').textContent = me.kills;
+    // 加速状态
+    const $boost = document.getElementById('hudBoost');
+    if (me.boost > 0) {
+      $boost.textContent = '⚡' + me.boost + 's'; $boost.style.color = '#ff6b6b';
+    } else if (me.boost < 0) {
+      $boost.textContent = '⏳' + Math.abs(me.boost) + 's'; $boost.style.color = '#7b8caa';
+    } else {
+      $boost.textContent = '⚡就绪'; $boost.style.color = 'rgba(81,207,102,0.6)';
+    }
+    const rank = gs.leaderboard.findIndex(l => l.id === myId) + 1;
+    document.getElementById('hudRank').textContent = rank || '-';
+  }
+  if (!me && myAlive && gs.timeLeft < 358) {
+    // 我死了 → 自动观战第一名
+    myAlive = false;
+    mySnake = null;
+    const myEntry = gs.leaderboard.find(l => l.id === myId);
+    const rank = myEntry ? gs.leaderboard.indexOf(myEntry)+1 : '?';
+    const score = myEntry ? myEntry.score : 0;
+    document.getElementById('deathInfo').textContent = `你的排名 #${rank} · 积分 ${score}`;
+    document.getElementById('specName').textContent = '';
+    $deathOverlay.style.display = 'flex';
+  }
+  if (!myAlive && gs.snakes.length > 0) {
+    const top = gs.snakes.reduce((a,b) => (a.score||0)>(b.score||0)?a:b);
+    if (top) document.getElementById('specName').textContent = '正在观看：' + (top.name||'?');
+  }
+
+  const mins = Math.floor(gs.timeLeft / 60);
+  const secs = gs.timeLeft % 60;
+  document.getElementById('hudTime').textContent = `${mins}:${secs.toString().padStart(2,'0')}`;
+  const $timer = document.getElementById('hudTimer');
+  if (gs.timeLeft <= 60) $timer.classList.add('warn');
+  else $timer.classList.remove('warn');
+
+  // 排行榜 — 缓存比较，避免 innerHTML 重写
+  const lbHtml = '<div class="title">🏆 排行榜</div>' +
+    gs.leaderboard.slice(0, 8).map((l, i) => {
+      const rc = i===0?'r1':i===1?'r2':i===2?'r3':'';
+      return `<div class="row${l.id===myId?' me':''}">
+        <span class="rank ${rc}">${i+1}</span>
+        <span class="name">${esc(l.name)}</span>
+        <span class="pts">${l.score}</span>
+      </div>`;
+    }).join('');
+  if (lbHtml !== _lastLbHtml) {
+    document.getElementById('leaderboard').innerHTML = lbHtml;
+    _lastLbHtml = lbHtml;
+  }
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ── 结束界面 ──────────────────────────────────────────
+function showEndScreen(msg) {
+  $endScreen.style.display = 'flex';
+  $hud.style.display = 'none';
+  const lb = msg.leaderboard || [];
+  if (msg.winner) {
+    document.getElementById('winnerName').innerHTML =
+      '<span style=\"color:#ffd700;font-size:20px;\">🏆</span> ' + esc(msg.winner.name) + ' · ' + msg.winner.score + '分';
+    spawnParticles(WORLD.w/2, WORLD.h/2, '#ffd700', 100);
+  } else {
+    document.getElementById('winnerName').textContent = '无人参赛';
+  }
+  const medals = ['🥇', '🥈', '🥉'];
+  const $lb = document.getElementById('finalLB');
+  $lb.innerHTML = '<div style=\"text-align:center;color:var(--text-dim);font-size:12px;letter-spacing:2px;margin-bottom:8px;\">最终排名</div>' +
+    lb.map((l,i) => {
+      const prefix = i < 3 ? medals[i] + ' ' : '';
+      const rc = i===0?'r1':i===1?'r2':i===2?'r3':'';
+      const deadMark = !l.alive ? ' <span style=\"color:var(--danger);font-size:10px;\">💀</span>' : '';
+      return `<div class=\"lb-row\"><span class=\"r ${rc}\">${prefix}#${i+1}</span><span class=\"n\">${esc(l.name)}${deadMark}</span><span class=\"s\">${l.score}分</span></div>`;
+    }).join('');
+  document.getElementById('nextMsg').textContent = '15秒后开启下一局...';
+  gs = { snakes:[], foods:[], powerups:[], timeLeft:0, leaderboard:[], zone:null };
+  prevGs = null;
+  myAlive = false;
+  mySnake = null;
+}
+
+// ── 渲染 ──────────────────────────────────────────────
+function resize() {
+  const dpr = Math.min(devicePixelRatio, 1.5); // 高分屏限制，防 GPU 过载
+  $canvas.width = window.innerWidth * dpr;
+  $canvas.height = window.innerHeight * dpr;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(dpr, dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function lerp(a,b,t) { return a+(b-a)*t; }
+function lerpPt(a,b,t) { return { x:lerp(a.x,b.x,t), y:lerp(a.y,b.y,t) }; }
+
+function worldToScreen(wx, wy) {
+  return {
+    x: (wx - camera.x) * camera.zoom + $canvas.width/devicePixelRatio/2,
+    y: (wy - camera.y) * camera.zoom + $canvas.height/devicePixelRatio/2,
+  };
+}
+
+let _frame = 0, _camInit = false;
+function draw() {
+  requestAnimationFrame(draw);
+  _frame++;
+
+  const w = $canvas.width / devicePixelRatio;
+  const h = $canvas.height / devicePixelRatio;
+
+  // 更新相机
+  if (mySnake && mySnake.segments && mySnake.segments.length > 0 && myAlive) {
+    const head = mySnake.segments[0];
+    if (!_camInit) {
+      camera.x = head.x; camera.y = head.y; _camInit = true;
+    } else {
+      camera.x = lerp(camera.x, head.x, 0.08);
+      camera.y = lerp(camera.y, head.y, 0.08);
+    }
+    camera.zoom = lerp(camera.zoom, 0.9, 0.05);
+  } else if (gs.snakes.length > 0) {
+    // 观战/死亡：跟第一名
+    const top = gs.snakes.reduce((a,b) => (a.score||0)>(b.score||0)?a:b);
+    if (top.segments && top.segments.length>0) {
+      const hd = top.segments[0];
+      camera.x = lerp(camera.x, hd.x, 0.04);
+      camera.y = lerp(camera.y, hd.y, 0.04);
+      camera.zoom = lerp(camera.zoom, 0.7, 0.04);
+    }
+  }
+
+  ctx.clearRect(0, 0, w, h);
+
+  // ── 世界背景 + 边界 ──────────────────────────────────
+  const worldTL = worldToScreen(0, 0);
+  const worldBR = worldToScreen(WORLD.w, WORLD.h);
+  const worldW = worldBR.x - worldTL.x;
+  const worldH = worldBR.y - worldTL.y;
+
+  // 世界底色
+  ctx.fillStyle = '#080c18';
+  ctx.fillRect(worldTL.x, worldTL.y, worldW, worldH);
+
+  // 网格（弱化，帮助感知移动和位置）
+  ctx.strokeStyle = 'rgba(26, 38, 80, 0.25)';
+  ctx.lineWidth = 0.8;
+  const gridSz = 300;
+  const gsx = Math.floor((camera.x - w/2/camera.zoom) / gridSz) * gridSz;
+  const gsy = Math.floor((camera.y - h/2/camera.zoom) / gridSz) * gridSz;
+  const geX = gsx + w/camera.zoom + gridSz;
+  const geY = gsy + h/camera.zoom + gridSz;
+  for (let gx = gsx; gx <= geX; gx += gridSz) {
+    if (gx < 0 || gx > WORLD.w) continue;
+    const p = worldToScreen(gx, 0);
+    ctx.beginPath(); ctx.moveTo(p.x, worldTL.y); ctx.lineTo(p.x, worldBR.y); ctx.stroke();
+  }
+  for (let gy = gsy; gy <= geY; gy += gridSz) {
+    if (gy < 0 || gy > WORLD.h) continue;
+    const p = worldToScreen(0, gy);
+    ctx.beginPath(); ctx.moveTo(worldTL.x, p.y); ctx.lineTo(worldBR.x, p.y); ctx.stroke();
+  }
+
+  // 边界附近 200px 危险提示带
+  const edgeWarn = 200;
+  const ewTL = worldToScreen(edgeWarn, edgeWarn);
+  const ewBR = worldToScreen(WORLD.w - edgeWarn, WORLD.h - edgeWarn);
+  ctx.strokeStyle = 'rgba(255, 170, 0, 0.35)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 8]);
+  ctx.strokeRect(ewTL.x, ewTL.y, ewBR.x - ewTL.x, ewBR.y - ewTL.y);
+  ctx.setLineDash([]);
+
+  // 世界边界（粗红框）
+  ctx.strokeStyle = 'rgba(255, 71, 87, 0.8)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(worldTL.x, worldTL.y, worldW, worldH);
+
+  // 世界外的区域加深
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  if (worldTL.y > 0) ctx.fillRect(0, 0, w, worldTL.y);
+  if (worldTL.x > 0) ctx.fillRect(0, worldTL.y, worldTL.x, worldH);
+  if (worldBR.x < w) ctx.fillRect(worldBR.x, worldTL.y, w - worldBR.x, worldH);
+  if (worldBR.y < h) ctx.fillRect(0, worldBR.y, w, h - worldBR.y);
+
+  // 缩圈边界
+  if (gs.zone) {
+    const z = gs.zone;
+    const tl = worldToScreen(z.x, z.y);
+    const br = worldToScreen(z.x + z.w, z.y + z.h);
+    ctx.strokeStyle = `rgba(255,71,87,${0.6 + z.progress * 0.4})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    ctx.setLineDash([]);
+    // 危险区域半透明遮罩
+    ctx.fillStyle = 'rgba(255,0,0,0.06)';
+    ctx.fillRect(0, 0, w, tl.y);
+    ctx.fillRect(0, tl.y, tl.x, br.y - tl.y);
+    ctx.fillRect(br.x, tl.y, w - br.x, br.y - tl.y);
+    ctx.fillRect(0, br.y, w, h - br.y);
+  }
+
+  // 插值因子 — 与服务器 SYNC_MS 对齐
+  const t = prevGs ? Math.min((performance.now() - gsTime) / 33, 1) : 0;
+  const displaySnakes = prevGs && t < 1
+    ? gs.snakes.map(s => {
+        const ps = prevGs.snakes.find(p => p.id === s.id);
+        if (!ps || !ps.segments.length) return s;
+        return {
+          ...s,
+          segments: s.segments.map((seg, i) => {
+            const pseg = ps.segments[i];
+            if (!pseg) return seg;
+            // 对头部做更激进的预测
+            const alpha = i === 0 ? t * 1.3 : t;
+            return lerpPt(pseg, seg, Math.min(alpha, 1));
+          }),
+        };
+      })
+    : gs.snakes;
+
+  // 食物 —— 零阴影，用廉价 fillRect 替代 arc
+  const foods = prevGs && t < 1 ? gs.foods : gs.foods;
+  const vpFoodCount = foods.length;
+  ctx.fillStyle = '#00d4ff';
+  for (let i = 0; i < vpFoodCount; i++) {
+    const f = foods[i];
+    const p = worldToScreen(f.x, f.y);
+    if (p.x < -20 || p.x > w+20 || p.y < -20 || p.y > h+20) continue;
+    if (f.type === 'super') {
+      ctx.fillStyle = '#ffb800';
+      ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+      ctx.fillStyle = '#00d4ff';
+    } else {
+      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    }
+  }
+
+  // 道具 — 6 种类型不同颜色和标记
+  // xpark — FusionXpark 金色大块，体长翻倍
+  if (gs.xparks) {
+    for (const xp of gs.xparks) {
+      const sp = worldToScreen(xp.x, xp.y);
+      if (sp.x < -40 || sp.x > w+40 || sp.y < -40 || sp.y > h+40) continue;
+      const pulse = 1 + Math.sin(Date.now() / 300) * 0.12;
+      const sz = 14 * pulse;
+      ctx.fillStyle = '#ffb800';
+      ctx.shadowColor = '#ffb800';
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y - sz);
+      ctx.lineTo(sp.x + sz * 0.7, sp.y - sz * 0.3);
+      ctx.lineTo(sp.x + sz * 0.7, sp.y + sz * 0.3);
+      ctx.lineTo(sp.x, sp.y + sz);
+      ctx.lineTo(sp.x - sz * 0.7, sp.y + sz * 0.3);
+      ctx.lineTo(sp.x - sz * 0.7, sp.y - sz * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#4a3000';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('XP', sp.x, sp.y);
+    }
+  }
+
+  const pColors = { speed:'#ff6b6b', shield:'#51cf66', magnet:'#cc5de8', double:'#ffd700', ghost:'#74c0fc', shrink:'#ff922b' };
+  const pLabels = { speed:'⚡', shield:'🛡', magnet:'🧲', double:'x2', ghost:'👻', shrink:'↙' };
+  for (const p of gs.powerups) {
+    const sp = worldToScreen(p.x, p.y);
+    if (sp.x < -30 || sp.x > w+30 || sp.y < -30 || sp.y > h+30) continue;
+    const color = pColors[p.type] || '#fff';
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(sp.x, sp.y-10);
+    ctx.lineTo(sp.x+7, sp.y);
+    ctx.lineTo(sp.x, sp.y+10);
+    ctx.lineTo(sp.x-7, sp.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pLabels[p.type] || '?', sp.x, sp.y);
+  }
+
+  // 蛇 — 零阴影渲染，廉价 arc
+  for (const snake of displaySnakes) {
+    if (!snake.segments || snake.segments.length < 2) continue;
+    const isMe = snake.id === myId;
+    const segs = snake.segments;
+    const segLen = segs.length;
+
+    // 加速拖尾粒子
+    if (snake.boost > 0 && segs.length > 0 && _frame % 2 === 0) {
+      const t = segs[0];
+      spawnParticles(t.x, t.y, snake.color || '#ff6b6b', 1);
+    }
+    const maxAlphaIdx = Math.min(segLen, 80);
+
+    // 身体从尾到头画（头在最上）
+    for (let i = segLen - 1; i >= 0; i--) {
+      const seg = segs[i];
+      const pt = worldToScreen(seg.x, seg.y);
+      // 快速视口剔除
+      if (pt.x < -40 || pt.x > w + 40 || pt.y < -40 || pt.y > h + 40) continue;
+
+      const alpha = 1 - i / maxAlphaIdx;
+      const r = Math.max(3.5, 4 + (segLen - i) / segLen * 9);
+
+      const a = isMe ? (alpha * 0.9 + 0.1) : (alpha * 0.85 + 0.15);
+      if (isMe) {
+        ctx.fillStyle = `rgba(0,212,255,${a})`;
+      } else {
+        const rgb = snake._rgb || (snake._rgb = hexToRgb(snake.color));
+        ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
+      }
+
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 头部标圈（自己可见）
+    const head = segs[0];
+    const hp = worldToScreen(head.x, head.y);
+    if (hp.x > -40 && hp.x < w + 40 && hp.y > -40 && hp.y < h + 40) {
+      if (snake.shield) {
+        ctx.strokeStyle = 'rgba(81,207,102,0.8)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (snake.ghost) {
+        ctx.strokeStyle = 'rgba(116,192,252,0.6)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.setLineDash([2, 4]);
+        ctx.arc(hp.x, hp.y, 15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (snake.double) {
+        ctx.strokeStyle = 'rgba(255,215,0,0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (snake.boost > 0) {
+        ctx.strokeStyle = 'rgba(255,107,107,0.8)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 头像
+      const av = avatarCache.get(snake.id);
+      if (av && av.complete && av.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 13, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(av, hp.x - 13, hp.y - 13, 26, 26);
+        ctx.restore();
+      } else {
+        // 无头像 → 眼睛
+        const angle = Math.atan2(snake.dir.y, snake.dir.x);
+        for (const side of [-1, 1]) {
+          const ex = hp.x + Math.cos(angle) * 5 + Math.cos(angle + Math.PI / 2) * side * 5;
+          const ey = hp.y + Math.sin(angle) * 5 + Math.sin(angle + Math.PI / 2) * side * 5;
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#111';
+          ctx.beginPath();
+          ctx.arc(ex + Math.cos(angle), ey + Math.sin(angle), 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 名字
+      ctx.fillStyle = isMe ? '#00d4ff' : '#fff';
+      ctx.font = `bold ${isMe ? 13 : 10}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(snake.name, hp.x, hp.y - 16);
+    }
+  }
+
+  // 粒子 — 批量 fillRect
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.life -= pt.decay;
+    if (pt.life <= 0 || pt.life < 0.01) { particles.splice(i, 1); continue; }
+    const sp = worldToScreen(pt.x, pt.y);
+    if (sp.x < -10 || sp.x > w + 10 || sp.y < -10 || sp.y > h + 10) continue;
+    const s = 3 * pt.life;
+    ctx.globalAlpha = pt.life;
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(sp.x - s / 2, sp.y - s / 2, s, s);
+  }
+  ctx.globalAlpha = 1;
+
+  // 小地图
+  if (_frame % 4 === 0) drawMinimap(w, h);
+}
+
+function hexToRgb(hex) {
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+  };
+}
+
+function drawMinimap(screenW, screenH) {
+  const mw = 130, mh = 130;
+  mmCtx.clearRect(0, 0, mw, mh);
+  mmCtx.fillStyle = 'rgba(7,11,20,0.8)';
+  mmCtx.fillRect(0, 0, mw, mh);
+
+  const sx = mw / WORLD.w;
+  const sy = mh / WORLD.h;
+
+  // 缩圈
+  if (gs.zone) {
+    mmCtx.strokeStyle = 'rgba(255,71,87,0.8)';
+    mmCtx.lineWidth = 1;
+    mmCtx.strokeRect(gs.zone.x*sx, gs.zone.y*sy, gs.zone.w*sx, gs.zone.h*sy);
+  }
+
+  // 食物（稀疏采样）
+  mmCtx.fillStyle = 'rgba(0,212,255,0.4)';
+  for (let i=0; i<gs.foods.length; i+=8) {
+    const f = gs.foods[i];
+    mmCtx.fillRect(f.x*sx, f.y*sy, 1, 1);
+  }
+
+  // 蛇
+  for (const s of gs.snakes) {
+    if (!s.segments || !s.segments.length) continue;
+    const h = s.segments[0];
+    mmCtx.fillStyle = s.id === myId ? '#fff' : s.color;
+    mmCtx.beginPath();
+    mmCtx.arc(h.x*sx, h.y*sy, s.id===myId?3:2, 0, Math.PI*2);
+    mmCtx.fill();
+  }
+
+  // 视口框
+  const vx = camera.x * sx - (screenW/2/camera.zoom) * sx;
+  const vy = camera.y * sy - (screenH/2/camera.zoom) * sy;
+  const vw = screenW / camera.zoom * sx;
+  const vh = screenH / camera.zoom * sy;
+  mmCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+  mmCtx.lineWidth = 1;
+  mmCtx.strokeRect(vx, vy, vw, vh);
+}
+
+// ── 输入 ──────────────────────────────────────────────
+const dirs = { up:'up', down:'down', left:'left', right:'right' };
+let inputSeq = 0;
+
+function sendDir(dir) {
+  if (!myId || !myAlive) return;
+  _lastSentDir = dir;
+  ws.send(JSON.stringify({ type:'input', dir, seq: inputSeq++ }));
+}
+
+// 8方向输入
+const _keys = {};
+let _boostOn = false;
+
+function get8Dir() {
+  const u = _keys['ArrowUp'] || _keys['w'] || _keys['W'];
+  const d = _keys['ArrowDown'] || _keys['s'] || _keys['S'];
+  const l = _keys['ArrowLeft'] || _keys['a'] || _keys['A'];
+  const r = _keys['ArrowRight'] || _keys['d'] || _keys['D'];
+  if (u && l) return 'upLeft';
+  if (u && r) return 'upRight';
+  if (d && l) return 'downLeft';
+  if (d && r) return 'downRight';
+  if (u) return 'up';
+  if (d) return 'down';
+  if (l) return 'left';
+  if (r) return 'right';
+  return null;
+}
+
+let _lastSentDir = '', _boostTriggered = false;
+function sendInput() {
+  const dir = get8Dir();
+  const d = dir || _lastSentDir || 'right';
+  if (d !== _lastSentDir || (_boostOn && !_boostTriggered)) {
+    ws.send(JSON.stringify({ type:'input', dir: d, boost: _boostOn && !_boostTriggered }));
+    if (_boostOn) _boostTriggered = true;
+    _lastSentDir = d;
+  }
+  if (!_boostOn) _boostTriggered = false;
+}
+
+// 持续发送 input（处理按住不放 + boost 状态变化）
+let _inputInterval = null;
+function ensureInputLoop() {
+  if (_inputInterval) return;
+  _inputInterval = setInterval(() => {
+    if (myAlive && myId) sendInput();
+  }, 80);
+}
+ensureInputLoop();
+
+document.addEventListener('keydown', e => {
+  _keys[e.key] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','W','s','S','a','A','d','D'].includes(e.key)) {
+    e.preventDefault();
+    sendInput();
+  }
+  if (e.key === ' ') { e.preventDefault(); _boostOn = true; sendInput(); }
+});
+document.addEventListener('keyup', e => {
+  _keys[e.key] = false;
+  if (e.key === ' ') { _boostOn = false; sendInput(); }
+});
+
+// 触摸滑动 → 8方向
+let touchStart = null;
+$canvas.addEventListener('touchstart', e => {
+  if (e.target.closest('#dpad')) return;
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive:false });
+
+$canvas.addEventListener('touchmove', e => { e.preventDefault(); }, { passive:false });
+
+$canvas.addEventListener('touchend', e => {
+  if (!touchStart) return;
+  const dx = e.changedTouches[0].clientX - touchStart.x;
+  const dy = e.changedTouches[0].clientY - touchStart.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 20) return;
+  // 8方向映射
+  const a = Math.atan2(-dy, dx); // y 轴反转
+  const angles = ['right','upRight','up','upLeft','left','downLeft','down','downRight'];
+  const idx = Math.round(a / (Math.PI / 4) + 8) % 8;
+  sendDir(angles[idx]);
+  touchStart = null;
+});
+
+// 虚拟摇杆 + 加速
+document.querySelectorAll('#dpad .btn').forEach(btn => {
+  if (btn.classList.contains('boost')) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      _boostOn = true; sendInput();
+    });
+    btn.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      _boostOn = false; sendInput();
+    });
+    btn.addEventListener('pointerleave', (e) => {
+      _boostOn = false; sendInput();
+    });
+    return;
+  }
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sendDir(btn.dataset.dir);
+  });
+});
+
+// ── 加入按钮 ──────────────────────────────────────────
+function doJoin(password) {
+  const name = document.getElementById('nameInput').value.trim() || 'Player' + Math.floor(Math.random()*1000);
+  sessionStorage.setItem('snakeName', name);
+  sessionStorage.setItem('snakePass', password || '');
+  ws.send(JSON.stringify({ type:'join', name, password: password || '' }));
+}
+
+// 恢复之前的名字和密码
+(function() {
+  const savedName = sessionStorage.getItem('snakeName');
+  const savedPass = sessionStorage.getItem('snakePass');
+  if (savedName) document.getElementById('nameInput').value = savedName;
+  if (savedPass) document.getElementById('passInput').value = savedPass;
+})();
+
+document.getElementById('joinBtn').addEventListener('click', () => {
+  doJoin(document.getElementById('passInput').value.trim());
+});
+
+document.getElementById('skipBtn').addEventListener('click', () => {
+  doJoin('');
+});
+
+document.getElementById('passInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doJoin(document.getElementById('passInput').value.trim());
+});
+
+// 再来一局按钮 — 不发新 join，直接设 myAlive 等下一局 start
+document.getElementById('rejoinBtn').addEventListener('click', () => {
+  myAlive = true;
+  mySnake = null;
+  $deathOverlay.style.display = 'none';
+  document.getElementById('specName').textContent = '';
+  // 如果游戏正在进行中，重新发送 join 以生成新蛇
+  const name = sessionStorage.getItem('snakeName') || ('Player' + Math.floor(Math.random()*1000));
+  const pass = sessionStorage.getItem('snakePass') || '';
+  ws.send(JSON.stringify({ type:'join', name, password: pass }));
+});
+
+// ── 头像上传 ──────────────────────────────────────────
+let _avatarDataUrl = null;
+document.getElementById('avatarLabel').addEventListener('click', () => document.getElementById('avatarInput').click());
+document.getElementById('avatarInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const errEl = document.getElementById('avatarError');
+  errEl.style.display = 'none';
+  if (file.size > 3145728) { errEl.textContent = '文件不能超过 3MB'; errEl.style.display = 'block'; return; }
+  // 压缩到 64x64
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const cx = c.getContext('2d');
+    // 居中裁剪
+    const s = Math.min(img.width, img.height);
+    const sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+    cx.drawImage(img, sx, sy, s, s, 0, 0, 64, 64);
+    _avatarDataUrl = c.toDataURL('image/jpeg', 0.7);
+    const preview = document.getElementById('avatarPreview');
+    preview.innerHTML = ''; preview.style.border = '2px solid var(--cyan)';
+    const pimg = new Image(); pimg.src = _avatarDataUrl; pimg.style.width = '100%'; pimg.style.height = '100%'; pimg.style.objectFit = 'cover';
+    preview.appendChild(pimg);
+    document.getElementById('avatarConfirm').style.display = 'block';
+  };
+  img.src = URL.createObjectURL(file);
+});
+document.getElementById('avatarConfirm').addEventListener('click', () => {
+  if (_avatarDataUrl) {
+    ws.send(JSON.stringify({ type: 'avatar', data: _avatarDataUrl }));
+    document.getElementById('avatarStep').style.display = 'none';
+    document.getElementById('joinScreen').style.display = 'none';
+  }
+});
+document.getElementById('avatarSkip').addEventListener('click', () => {
+  ws.send(JSON.stringify({ type: 'avatar', data: '' }));
+  document.getElementById('avatarStep').style.display = 'none';
+  document.getElementById('joinScreen').style.display = 'none';
+});
+document.getElementById('lobbyStartBtn').addEventListener('click', () => {
+  ws.send(JSON.stringify({ type:'forceStart' }));
+  document.getElementById('lobbyStartBtn').style.display = 'none';
+  document.getElementById('lobbyMsg').textContent = '正在开局...';
+  document.getElementById('lobbySub').textContent = '';
+});
+document.getElementById('endGameBtn').addEventListener('click', () => {
+  if (confirm('确定要提前结束本轮游戏吗？')) {
+    ws.send(JSON.stringify({ type:'forceEnd' }));
+    document.getElementById('endGameBtn').style.display = 'none';
+  }
+});
+document.getElementById('nameInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('joinBtn').click();
+});
+
+// ── 面板切换：加入时自动聚焦 ──────────────────────────
+setTimeout(() => document.getElementById('nameInput').focus(), 500);
+
+// ── 主循环 ────────────────────────────────────────────
+draw();
+
+// ── 连接状态 ──────────────────────────────────────────
+ws.onopen = () => {
+  console.log('Connected to Snake Battle Arena');
+};
+</script>
+</body>
+</html>
